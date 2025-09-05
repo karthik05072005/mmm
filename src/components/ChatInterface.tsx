@@ -31,8 +31,7 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
     messages: dbMessages, 
     saveMessage, 
     createSession,
-    getConversationSummary,
-    setMessages: setDbMessages
+    getConversationSummary
   } = useChatHistory();
   
   const [localMessages, setLocalMessages] = useState<Message[]>([
@@ -104,12 +103,12 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
       timestamp: new Date()
     };
 
-    // Update messages based on user state
-    if (user && session) {
-      await saveMessage(session.id, 'user', inputMessage);
-    } else {
-      setLocalMessages(prev => [...prev, userMessage]);
-    }
+      // Update messages based on user state
+      if (user && session) {
+        await saveMessage(session.id, 'user', inputMessage);
+      } else {
+        setLocalMessages(prev => [...prev, userMessage]);
+      }
 
     const messageText = inputMessage;
     setInputMessage("");
@@ -247,8 +246,8 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-4 pb-24">
           <div className="max-w-4xl mx-auto">
-            {/* Show feature cards when no messages except welcome */}
-            {messages.length === 1 && (
+            {/* Show feature cards when no real conversation has started */}
+            {((user && messages.length === 0) || (!user && localMessages.length <= 1)) && (
               <div className="mb-6">
                 <FeatureCards onFeatureClick={handleFeatureClick} />
               </div>
