@@ -14,23 +14,28 @@ serve(async (req) => {
   try {
     const { location = 'Colombo' } = await req.json()
 
-    // Get OpenWeatherMap API key from secrets
+    // Resolve OpenWeatherMap API key (prefer Edge Function secret, fallback to vault row)
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
-    const { data: secrets } = await supabaseClient
-      .from('vault')
-      .select('secret')
-      .eq('name', 'OPENWEATHER_API_KEY')
-      .single()
+    let apiKey = Deno.env.get('OPENWEATHER_API_KEY') ?? ''
 
-    if (!secrets?.secret) {
+    if (!apiKey) {
+      const { data: secrets } = await supabaseClient
+        .from('vault')
+        .select('secret')
+        .eq('name', 'OPENWEATHER_API_KEY')
+        .maybeSingle()
+
+      apiKey = secrets?.secret ?? ''
+    }
+
+    if (!apiKey) {
       throw new Error('OpenWeatherMap API key not found')
     }
 
-    const apiKey = secrets.secret
     const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(location)}&appid=${apiKey}&units=metric`
 
     const response = await fetch(url)

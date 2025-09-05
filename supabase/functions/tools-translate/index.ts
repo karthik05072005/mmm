@@ -14,23 +14,28 @@ serve(async (req) => {
   try {
     const { text, from = 'si', to = 'en' } = await req.json()
 
-    // Get Google Translate API key from secrets
+    // Resolve Google Translate API key (prefer Edge Function secret, fallback to vault row)
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
-    const { data: secrets } = await supabaseClient
-      .from('vault')
-      .select('secret')
-      .eq('name', 'GOOGLE_TRANSLATE_API_KEY')
-      .single()
+    let apiKey = Deno.env.get('GOOGLE_TRANSLATE_API_KEY') ?? ''
 
-    if (!secrets?.secret) {
+    if (!apiKey) {
+      const { data: secrets } = await supabaseClient
+        .from('vault')
+        .select('secret')
+        .eq('name', 'GOOGLE_TRANSLATE_API_KEY')
+        .maybeSingle()
+
+      apiKey = secrets?.secret ?? ''
+    }
+
+    if (!apiKey) {
       throw new Error('Google Translate API key not found')
     }
 
-    const apiKey = secrets.secret
     const url = `https://translation.googleapis.com/language/translate/v2?key=${apiKey}`
 
     const response = await fetch(url, {
