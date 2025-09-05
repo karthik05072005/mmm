@@ -44,7 +44,7 @@ const WelcomeScreen = ({ onStartChat }: WelcomeScreenProps) => {
               window.dispatchEvent(new CustomEvent('navigateToAuth'));
             }}
             variant="outline"
-            className="border-primary text-primary hover:bg-primary/10 px-6 py-6 text-lg rounded-full font-poppins font-semibold transition-all hover:scale-105"
+            className="border-primary text-primary hover:bg-primary/10 px-6 py-6 text-lg rounded-full font-poppins font-semibold transition-all hover:scale-105 shadow-md"
           >
             ලොගින් / ගිණුම් සෑදීම
           </Button>

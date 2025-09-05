@@ -19,7 +19,7 @@ const Index = () => {
 
   // Auto-redirect to chat if user logs in
   useEffect(() => {
-    if (user && currentView === "auth") {
+    if (user && (currentView === "auth" || currentView === "welcome")) {
       setCurrentView("chat");
     }
   }, [user, currentView]);
