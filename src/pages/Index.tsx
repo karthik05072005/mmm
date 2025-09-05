@@ -1,20 +1,31 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import WelcomeScreen from "@/components/WelcomeScreen";  
 import ChatInterface from "@/components/ChatInterface";
+import AuthScreen from "@/components/AuthScreen";
 import { AuthModal } from "@/components/AuthModal";
 import { useAuth } from "@/hooks/useAuth";
 
 const Index = () => {
-  const [currentView, setCurrentView] = useState<"welcome" | "chat">("welcome");
+  const [currentView, setCurrentView] = useState<"welcome" | "chat" | "auth">("welcome");
   const [showAuthModal, setShowAuthModal] = useState(false);
   const { user, loading } = useAuth();
 
-  const handleStartChat = () => {
-    if (user) {
+  // Listen for auth navigation events
+  useEffect(() => {
+    const handleNavigateToAuth = () => setCurrentView("auth");
+    window.addEventListener('navigateToAuth', handleNavigateToAuth);
+    return () => window.removeEventListener('navigateToAuth', handleNavigateToAuth);
+  }, []);
+
+  // Auto-redirect to chat if user logs in
+  useEffect(() => {
+    if (user && currentView === "auth") {
       setCurrentView("chat");
-    } else {
-      setShowAuthModal(true);
     }
+  }, [user, currentView]);
+
+  const handleStartChat = () => {
+    setCurrentView("chat");
   };
 
   if (loading) {
@@ -30,6 +41,10 @@ const Index = () => {
 
   if (currentView === "chat") {
     return <ChatInterface onBack={() => setCurrentView("welcome")} />;
+  }
+
+  if (currentView === "auth") {
+    return <AuthScreen onBack={() => setCurrentView("welcome")} />;
   }
 
   return (

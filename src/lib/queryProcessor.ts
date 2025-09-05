@@ -110,7 +110,7 @@ async function paraphraseToSinhala(text: string): Promise<string> {
   }
 }
 
-export async function processUserQuery(userMessage: string): Promise<ProcessedResponse> {
+export async function processUserQuery(userMessage: string, context?: string): Promise<ProcessedResponse> {
   const queryType = detectQueryType(userMessage);
   
   try {
@@ -131,12 +131,19 @@ export async function processUserQuery(userMessage: string): Promise<ProcessedRe
         return await handleSearchQuery(userMessage);
       
       default:
-        return await handleGeneralQuery(userMessage);
+        return await handleGeneralQuery(userMessage, context);
     }
   } catch (error) {
     console.error('Error processing query:', error);
     return {
-      message: "මට ඔබේ ප්‍රශ්නයට පිළිතුරු දීමට කුඩා ගැටළුවක් ඇතිවුණා. කරුණාකර නැවත උත්සාහ කරන්න.",
+      message: `මට ඔබේ ප්‍රශ්නයට දැනට පිළිතුරු දීමට කුඩා ගැටළුවක් ඇතිවුණා. 
+
+🔄 කරුණාකර උත්සාහ කරන්න:
+• මොහොතකට පසුව නැවත අසන්න
+• සරල ප්‍රශ්නයකින් ආරම්භ කරන්න
+• විශේෂිත සේවා සඳහා විමසන්න (කාලගුණය, ප්‍රවෘත්ති)
+
+මම ඉක්මනින් ආපසු ඔබට සේවය කිරීමට සූදානම් වෙමි!`,
       type: 'general'
     };
   }
@@ -398,10 +405,10 @@ async function handleSearchQuery(userMessage: string): Promise<ProcessedResponse
   }
 }
 
-async function handleGeneralQuery(userMessage: string): Promise<ProcessedResponse> {
+async function handleGeneralQuery(userMessage: string, context?: string): Promise<ProcessedResponse> {
   try {
-    console.log('Calling Gemini function for message:', userMessage);
-    const aiResponse = await getChatResponse(userMessage);
+    console.log('Calling enhanced Gemini function for message:', userMessage);
+    const aiResponse = await getChatResponse(userMessage, context);
     
     return {
       message: aiResponse,
@@ -409,9 +416,16 @@ async function handleGeneralQuery(userMessage: string): Promise<ProcessedRespons
     };
   } catch (error) {
     console.error('General query error:', error);
-    // Try fallback to direct Gemini if edge function fails
+    // Enhanced fallback with helpful suggestions
     return {
-      message: "මට ඔබේ ප්‍රශ්නයට පිළිතුරු දීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
+      message: `මට ඔබේ ප්‍රශ්නයට දැනට පිළිතුරු දීමට අපහසු විය. 
+
+🔄 කරුණාකර උත්සාහ කරන්න:
+• මොහොතකට පසුව නැවත අසන්න
+• වෙනත් ආකාරයකින් ප්‍රශ්නය ඉදිරිපත් කරන්න
+• නිශ්චිත සේවා අසන්න: "කාලගුණය", "ප්‍රවෘත්ති", "පරිවර්තනය"
+
+මම ඉක්මනින් ආපසු සාමාන්‍ය තත්ත්වයට පත්වෙමි!`,
       type: 'general'
     };
   }

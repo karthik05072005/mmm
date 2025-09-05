@@ -1,0 +1,260 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
+import { ArrowLeft, Mail, Lock, User, Chrome } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { cn } from "@/lib/utils";
+
+interface AuthScreenProps {
+  onBack: () => void;
+}
+
+const AuthScreen = ({ onBack }: AuthScreenProps) => {
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, loading } = useAuth();
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+    confirmPassword: '',
+    name: ''
+  });
+  const [isLoading, setIsLoading] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const validateForm = (isSignUp: boolean = false) => {
+    const newErrors: Record<string, string> = {};
+    
+    if (!formData.email) {
+      newErrors.email = 'ඊමේල් ලිපිනය අවශ්‍යයි';
+    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+      newErrors.email = 'වලංගු ඊමේල් ලිපිනයක් ඇතුළත් කරන්න';
+    }
+    
+    if (!formData.password) {
+      newErrors.password = 'මුරපදය අවශ්‍යයි';
+    } else if (formData.password.length < 6) {
+      newErrors.password = 'මුරපදය අවම වශයෙන් අක්ෂර 6ක් විය යුතුය';
+    }
+    
+    if (isSignUp) {
+      if (!formData.name) {
+        newErrors.name = 'නම අවශ්‍යයි';
+      }
+      if (formData.password !== formData.confirmPassword) {
+        newErrors.confirmPassword = 'මුරපද නොගැලපේ';
+      }
+    }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleEmailSignIn = async () => {
+    if (!validateForm()) return;
+    
+    setIsLoading(true);
+    try {
+      await signInWithEmail(formData.email, formData.password);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEmailSignUp = async () => {
+    if (!validateForm(true)) return;
+    
+    setIsLoading(true);
+    try {
+      await signUpWithEmail(formData.email, formData.password, formData.name);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setIsLoading(true);
+    try {
+      await signInWithGoogle();
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const updateFormData = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors(prev => ({ ...prev, [field]: '' }));
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-background to-accent/10">
+      <div className="w-full max-w-md animate-fade-in">
+        <Button 
+          variant="ghost" 
+          onClick={onBack}
+          className="mb-6 hover:bg-muted"
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          නැවත ආපසු
+        </Button>
+
+        <Card className="shadow-lg border-0 bg-card/80 backdrop-blur-sm">
+          <CardHeader className="space-y-1 text-center">
+            <CardTitle className="text-2xl font-bold font-poppins">
+              ඔබේ ගිණුමට ඇතුළු වන්න
+            </CardTitle>
+            <CardDescription className="font-poppins">
+              ඔබේ චැට් ඉතිහාසය සුරකින්න සහ වැඩි විශේෂාංග භාවිතා කරන්න
+            </CardDescription>
+          </CardHeader>
+          
+          <CardContent className="space-y-6">
+            {/* Google Sign In */}
+            <Button
+              onClick={handleGoogleSignIn}
+              disabled={isLoading || loading}
+              variant="outline"
+              className="w-full py-6 text-base font-poppins border-primary/20 hover:bg-primary/5"
+            >
+              <Chrome className="w-5 h-5 mr-3" />
+              {isLoading ? 'කරුණාකර රැඳී සිටින්න...' : 'Google සමඟ ඇතුළු වන්න'}
+            </Button>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <Separator className="w-full" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground font-poppins">
+                  හෝ
+                </span>
+              </div>
+            </div>
+
+            {/* Email/Password Tabs */}
+            <Tabs defaultValue="signin" className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="signin" className="font-poppins">ලොගින්</TabsTrigger>
+                <TabsTrigger value="signup" className="font-poppins">ගිණුම් සෑදීම</TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="signin" className="space-y-4 mt-6">
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                    <Input
+                      type="email"
+                      placeholder="ඔබේ ඊමේල් ලිපිනය"
+                      value={formData.email}
+                      onChange={(e) => updateFormData('email', e.target.value)}
+                      className={cn("pl-10 py-6 font-poppins", errors.email && "border-destructive")}
+                    />
+                  </div>
+                  {errors.email && <p className="text-sm text-destructive font-poppins">{errors.email}</p>}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                    <Input
+                      type="password"
+                      placeholder="ඔබේ මුරපදය"
+                      value={formData.password}
+                      onChange={(e) => updateFormData('password', e.target.value)}
+                      className={cn("pl-10 py-6 font-poppins", errors.password && "border-destructive")}
+                    />
+                  </div>
+                  {errors.password && <p className="text-sm text-destructive font-poppins">{errors.password}</p>}
+                </div>
+
+                <Button
+                  onClick={handleEmailSignIn}
+                  disabled={isLoading || loading}
+                  className="w-full py-6 text-base font-poppins bg-primary hover:bg-primary/90"
+                >
+                  {isLoading ? 'ඇතුළු වෙමින්...' : 'ඇතුළු වන්න'}
+                </Button>
+              </TabsContent>
+              
+              <TabsContent value="signup" className="space-y-4 mt-6">
+                <div className="space-y-2">
+                  <div className="relative">
+                    <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                    <Input
+                      type="text"
+                      placeholder="ඔබේ නම"
+                      value={formData.name}
+                      onChange={(e) => updateFormData('name', e.target.value)}
+                      className={cn("pl-10 py-6 font-poppins", errors.name && "border-destructive")}
+                    />
+                  </div>
+                  {errors.name && <p className="text-sm text-destructive font-poppins">{errors.name}</p>}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                    <Input
+                      type="email"
+                      placeholder="ඔබේ ඊමේල් ලිපිනය"
+                      value={formData.email}
+                      onChange={(e) => updateFormData('email', e.target.value)}
+                      className={cn("pl-10 py-6 font-poppins", errors.email && "border-destructive")}
+                    />
+                  </div>
+                  {errors.email && <p className="text-sm text-destructive font-poppins">{errors.email}</p>}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                    <Input
+                      type="password"
+                      placeholder="මුරපදය"
+                      value={formData.password}
+                      onChange={(e) => updateFormData('password', e.target.value)}
+                      className={cn("pl-10 py-6 font-poppins", errors.password && "border-destructive")}
+                    />
+                  </div>
+                  {errors.password && <p className="text-sm text-destructive font-poppins">{errors.password}</p>}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                    <Input
+                      type="password"
+                      placeholder="මුරපදය නැවත ඇතුළත් කරන්න"
+                      value={formData.confirmPassword}
+                      onChange={(e) => updateFormData('confirmPassword', e.target.value)}
+                      className={cn("pl-10 py-6 font-poppins", errors.confirmPassword && "border-destructive")}
+                    />
+                  </div>
+                  {errors.confirmPassword && <p className="text-sm text-destructive font-poppins">{errors.confirmPassword}</p>}
+                </div>
+
+                <Button
+                  onClick={handleEmailSignUp}
+                  disabled={isLoading || loading}
+                  className="w-full py-6 text-base font-poppins bg-primary hover:bg-primary/90"
+                >
+                  {isLoading ? 'ගිණුම සාදමින්...' : 'ගිණුම සාදන්න'}
+                </Button>
+              </TabsContent>
+            </Tabs>
+
+            <div className="text-center text-sm text-muted-foreground font-poppins">
+              <p>ලොගින් වීමෙන්, ඔබ ඔබේ චැට් ඉතිහාසය සුරැකීමට සහ</p>
+              <p>අමතර විශේෂාංග භාවිතා කිරීමට හැකි වෙයි.</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+export default AuthScreen;

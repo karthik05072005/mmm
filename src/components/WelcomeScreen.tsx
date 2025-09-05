@@ -31,25 +31,42 @@ const WelcomeScreen = ({ onStartChat }: WelcomeScreenProps) => {
           </div>
         </div>
         
-        <Button 
-          onClick={onStartChat}
-          className="bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-6 text-lg rounded-full font-poppins font-semibold transition-all hover:scale-105 shadow-lg"
-        >
-          කතාබස් ආරම්භ කරන්න
-        </Button>
+          <Button 
+            onClick={onStartChat}
+            className="bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-6 text-lg rounded-full font-poppins font-semibold transition-all hover:scale-105 shadow-lg mr-4"
+          >
+            කතාබස් ආරම්භ කරන්න
+          </Button>
+          
+          <Button 
+            onClick={() => {
+              // Navigate to auth screen - we'll handle this in the parent component
+              window.dispatchEvent(new CustomEvent('navigateToAuth'));
+            }}
+            variant="outline"
+            className="border-primary text-primary hover:bg-primary/10 px-6 py-6 text-lg rounded-full font-poppins font-semibold transition-all hover:scale-105"
+          >
+            ලොගින් / ගිණුම් සෑදීම
+          </Button>
         
-        <div className="mt-8 flex items-center justify-center gap-6 text-sm text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-accent rounded-full"></div>
-            <span className="font-poppins">ආරක්ෂිත</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-accent rounded-full"></div>
-            <span className="font-poppins">වේගවත්</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-accent rounded-full"></div>
-            <span className="font-poppins">සහයෝගී</span>
+        <div className="mt-8 text-center">
+          <p className="text-sm text-muted-foreground font-poppins mb-4">
+            ලොගින් වීමෙන් ඔබේ චැට් ඉතිහාසය සුරැකේ
+          </p>
+          
+          <div className="flex items-center justify-center gap-6 text-sm text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 bg-accent rounded-full"></div>
+              <span className="font-poppins">ආරක්ෂිත</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 bg-accent rounded-full"></div>
+              <span className="font-poppins">වේගවත්</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 bg-accent rounded-full"></div>
+              <span className="font-poppins">සහයෝගී</span>
+            </div>
           </div>
         </div>
       </div>
