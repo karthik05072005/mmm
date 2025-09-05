@@ -258,12 +258,10 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-4 pb-24">
           <div className="max-w-4xl mx-auto">
-            {/* Show feature cards when no real conversation has started */}
-            {((user && messages.length === 0) || (!user && localMessages.length <= 1)) && (
-              <div className="mb-6">
-                <FeatureCards onFeatureClick={handleFeatureClick} />
-              </div>
-            )}
+            {/* Always show feature cards for easy access */}
+            <div className="mb-6">
+              <FeatureCards onFeatureClick={handleFeatureClick} />
+            </div>
             
             {messages.map((message) => (
               <EnhancedMessageBubble
