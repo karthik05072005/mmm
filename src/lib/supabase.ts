@@ -32,7 +32,7 @@ export interface ChatMessage {
   session_id: string
   role: 'user' | 'assistant'
   content: string
-  message_type?: 'general' | 'weather' | 'translate' | 'news' | 'wikipedia'
+  message_type?: 'general' | 'weather' | 'translate' | 'news' | 'wikipedia' | 'search'
   metadata?: any
   created_at: string
 }

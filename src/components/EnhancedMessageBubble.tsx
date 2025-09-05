@@ -1,12 +1,12 @@
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Bot, User, Cloud, Globe, Newspaper, BookOpen } from "lucide-react";
+import { Bot, User, Cloud, Globe, Newspaper, BookOpen, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface EnhancedMessageBubbleProps {
   message: string;
   isUser: boolean;
   timestamp?: Date;
-  messageType?: 'general' | 'weather' | 'translate' | 'news' | 'wikipedia';
+  messageType?: 'general' | 'weather' | 'translate' | 'news' | 'wikipedia' | 'search';
   metadata?: any;
 }
 
@@ -30,6 +30,8 @@ const EnhancedMessageBubble = ({
         return <Newspaper className="w-4 h-4" />;
       case 'wikipedia':
         return <BookOpen className="w-4 h-4" />;
+      case 'search':
+        return <Search className="w-4 h-4" />;
       default:
         return <Bot className="w-4 h-4" />;
     }
@@ -93,6 +95,29 @@ const EnhancedMessageBubble = ({
               >
                 සම්පූර්ණ ලිපිය කියවන්න →
               </a>
+            </div>
+          );
+        }
+        break;
+
+      case 'search':
+        if (metadata && metadata.length > 0) {
+          return (
+            <div className="mt-3 space-y-2">
+              {metadata.slice(0, 3).map((item: any, index: number) => (
+                <div key={index} className="p-3 bg-accent/10 rounded-lg border border-accent/20">
+                  <h4 className="font-semibold text-sm mb-1">{item.title}</h4>
+                  <p className="text-xs text-muted-foreground mb-2">{item.snippet}</p>
+                  <a 
+                    href={item.url} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="text-xs text-primary hover:underline"
+                  >
+                    {item.source} →
+                  </a>
+                </div>
+              ))}
             </div>
           );
         }

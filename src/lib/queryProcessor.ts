@@ -1,20 +1,108 @@
-import { 
-  detectQueryType, 
-  getWeatherMock, 
-  translateMock, 
-  getNewsMock, 
-  searchWikipediaMock,
-  WeatherData,
-  NewsItem,
-  WikipediaResult,
-  TranslationResult
-} from './mockApis';
+import { supabase } from '@/integrations/supabase/client';
 import { getChatResponse } from './gemini';
+
+export interface WeatherData {
+  location: string;
+  temperature: number;
+  condition: string;
+  humidity: number;
+  windSpeed: number;
+}
+
+export interface NewsItem {
+  title: string;
+  summary: string;
+  source: string;
+  publishedAt: string;
+  url: string;
+}
+
+export interface WikipediaResult {
+  title: string;
+  summary: string;
+  url: string;
+}
+
+export interface TranslationResult {
+  originalText: string;
+  translatedText: string;
+  fromLanguage: string;
+  toLanguage: string;
+}
 
 export interface ProcessedResponse {
   message: string;
-  type: 'general' | 'weather' | 'translate' | 'news' | 'wikipedia';
+  type: 'general' | 'weather' | 'translate' | 'news' | 'wikipedia' | 'search';
   metadata?: any;
+}
+
+// Function to detect query type and route to appropriate API
+function detectQueryType(message: string): 'weather' | 'translate' | 'news' | 'wikipedia' | 'search' | 'general' {
+  const lowerMessage = message.toLowerCase();
+  
+  // Weather queries
+  if (lowerMessage.includes('weather') || lowerMessage.includes('කාලගුණය') || 
+      lowerMessage.includes('temperature') || lowerMessage.includes('උෂ්ණත්වය')) {
+    return 'weather';
+  }
+  
+  // Translation queries
+  if (lowerMessage.includes('translate') || lowerMessage.includes('පරිවර්තනය') ||
+      lowerMessage.includes('meaning') || lowerMessage.includes('අර්ථය')) {
+    return 'translate';
+  }
+  
+  // News queries
+  if (lowerMessage.includes('news') || lowerMessage.includes('ප්‍රවෘත්ති') ||
+      lowerMessage.includes('current') || lowerMessage.includes('latest')) {
+    return 'news';
+  }
+  
+  // Wikipedia queries
+  if (lowerMessage.includes('wiki') || lowerMessage.includes('විකි') ||
+      lowerMessage.includes('about') || lowerMessage.includes('ගැන') ||
+      lowerMessage.includes('what is') || lowerMessage.includes('කුමක්ද')) {
+    return 'wikipedia';
+  }
+
+  // Search queries
+  if (lowerMessage.includes('search') || lowerMessage.includes('සොයන්න') ||
+      lowerMessage.includes('find') || lowerMessage.includes('සොයා') ||
+      lowerMessage.includes('google')) {
+    return 'search';
+  }
+  
+  return 'general';
+}
+
+// Helper function to translate Sinhala to English for API calls
+async function translateToEnglish(text: string): Promise<string> {
+  try {
+    const { data, error } = await supabase.functions.invoke('tools-translate', {
+      body: { text, from: 'si', to: 'en' }
+    });
+
+    if (error) throw error;
+    return data.translatedText || text;
+  } catch (error) {
+    console.error('Translation error:', error);
+    return text; // Fallback to original text
+  }
+}
+
+// Helper function to paraphrase English results to natural Sinhala
+async function paraphraseToSinhala(text: string): Promise<string> {
+  try {
+    const { data, error } = await supabase.functions.invoke('tools-paraphrase', {
+      body: { text, targetLanguage: 'si' }
+    });
+
+    if (error) throw error;
+    return data.paraphrasedText || text;
+  } catch (error) {
+    console.error('Paraphrase error:', error);
+    return text; // Fallback to original text
+  }
 }
 
 export async function processUserQuery(userMessage: string): Promise<ProcessedResponse> {
@@ -33,6 +121,9 @@ export async function processUserQuery(userMessage: string): Promise<ProcessedRe
       
       case 'wikipedia':
         return await handleWikipediaQuery(userMessage);
+
+      case 'search':
+        return await handleSearchQuery(userMessage);
       
       default:
         return await handleGeneralQuery(userMessage);
@@ -47,77 +138,259 @@ export async function processUserQuery(userMessage: string): Promise<ProcessedRe
 }
 
 async function handleWeatherQuery(userMessage: string): Promise<ProcessedResponse> {
-  // Extract location from message or use default
-  const locationMatch = userMessage.match(/in\s+(\w+)|(\w+)\s*weather|කාලගුණය\s*(\w+)/i);
-  const location = locationMatch ? locationMatch[1] || locationMatch[2] || locationMatch[3] : "කොළඹ";
-  
-  const weatherData: WeatherData = await getWeatherMock(location);
-  
-  const conditionInSinhala = {
-    'sunny': 'අව්ව',
-    'cloudy': 'වලාකුළු',
-    'rainy': 'වැස්ස',
-    'partly cloudy': 'සාමාන්‍ය වලාකුළු'
-  }[weatherData.condition] || weatherData.condition;
-  
-  const message = `${weatherData.location} හි කාලගුණය: ${weatherData.temperature}°C උෂ්ණත්වය සමඟ ${conditionInSinhala}. ආර්ද්‍රතාව ${weatherData.humidity}% සහ සුළං වේගය ${weatherData.windSpeed} km/h.`;
-  
-  return {
-    message,
-    type: 'weather',
-    metadata: weatherData
-  };
+  try {
+    // Extract location from message or use default
+    const locationMatch = userMessage.match(/in\s+(\w+)|(\w+)\s*weather|කාලගුණය\s*(\w+)/i);
+    let location = locationMatch ? locationMatch[1] || locationMatch[2] || locationMatch[3] : "කොළඹ";
+    
+    // If location is in Sinhala, translate to English for API call
+    if (/[\u0D80-\u0DFF]/.test(location)) {
+      location = await translateToEnglish(location);
+    }
+
+    const { data, error } = await supabase.functions.invoke('tools-weather', {
+      body: { location }
+    });
+
+    if (error) throw error;
+
+    const weatherData: WeatherData = {
+      location: locationMatch ? locationMatch[1] || locationMatch[2] || locationMatch[3] || "කොළඹ" : "කොළඹ",
+      temperature: data.temperature,
+      condition: data.condition,
+      humidity: data.humidity,
+      windSpeed: data.windSpeed
+    };
+    
+    const conditionInSinhala = {
+      'sunny': 'අව්ව',
+      'clear': 'අව්ව',
+      'cloudy': 'වලාකුළු',
+      'overcast': 'වලාකුළු',
+      'rainy': 'වැස්ස',
+      'rain': 'වැස්ස',
+      'partly cloudy': 'සාමාන්‍ය වලාකුළු',
+      'scattered clouds': 'සාමාන්‍ය වලාකුළු'
+    }[weatherData.condition.toLowerCase()] || weatherData.condition;
+    
+    const message = `${weatherData.location} හි කාලගුණය: ${weatherData.temperature}°C උෂ්ණත්වය සමඟ ${conditionInSinhala}. ආර්ද්‍රතාව ${weatherData.humidity}% සහ සුළං වේගය ${weatherData.windSpeed} km/h.`;
+    
+    return {
+      message,
+      type: 'weather',
+      metadata: weatherData
+    };
+  } catch (error) {
+    console.error('Weather query error:', error);
+    return {
+      message: "කාලගුණ තොරතුරු ලබා ගැනීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
+      type: 'weather'
+    };
+  }
 }
 
 async function handleTranslationQuery(userMessage: string): Promise<ProcessedResponse> {
-  // Extract text to translate (basic extraction)
-  const translateMatch = userMessage.match(/translate\s+"([^"]+)"|"([^"]+)"\s*translate|පරිවර්තනය\s*"([^"]+)"|"([^"]+)"\s*පරිවර්තනය/i);
-  const textToTranslate = translateMatch ? (translateMatch[1] || translateMatch[2] || translateMatch[3] || translateMatch[4]) : userMessage.split(' ').slice(-3).join(' ');
-  
-  const translationResult: TranslationResult = await translateMock(textToTranslate);
-  
-  const message = `"${translationResult.originalText}" හි සිංහල පරිවර්තනය: "${translationResult.translatedText}"`;
-  
-  return {
-    message,
-    type: 'translate',
-    metadata: translationResult
-  };
+  try {
+    // Extract text to translate (basic extraction)
+    const translateMatch = userMessage.match(/translate\s+"([^"]+)"|"([^"]+)"\s*translate|පරිවර්තනය\s*"([^"]+)"|"([^"]+)"\s*පරිවර්තනය/i);
+    const textToTranslate = translateMatch ? (translateMatch[1] || translateMatch[2] || translateMatch[3] || translateMatch[4]) : userMessage.split(' ').slice(-3).join(' ');
+    
+    // Detect source language
+    const containsSinhala = /[\u0D80-\u0DFF]/.test(textToTranslate);
+    const fromLang = containsSinhala ? 'si' : 'en';
+    const toLang = containsSinhala ? 'en' : 'si';
+
+    const { data, error } = await supabase.functions.invoke('tools-translate', {
+      body: { 
+        text: textToTranslate,
+        from: fromLang,
+        to: toLang
+      }
+    });
+
+    if (error) throw error;
+
+    const translationResult: TranslationResult = {
+      originalText: textToTranslate,
+      translatedText: data.translatedText,
+      fromLanguage: fromLang,
+      toLanguage: toLang
+    };
+    
+    const message = fromLang === 'si' 
+      ? `"${translationResult.originalText}" හි ඉංග්‍රීසි පරිවර්තනය: "${translationResult.translatedText}"`
+      : `"${translationResult.originalText}" හි සිංහල පරිවර්තනය: "${translationResult.translatedText}"`;
+    
+    return {
+      message,
+      type: 'translate',
+      metadata: translationResult
+    };
+  } catch (error) {
+    console.error('Translation query error:', error);
+    return {
+      message: "පරිවර්තනය කිරීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
+      type: 'translate'
+    };
+  }
 }
 
 async function handleNewsQuery(userMessage: string): Promise<ProcessedResponse> {
-  const newsItems: NewsItem[] = await getNewsMock();
-  
-  const message = `අද දිනයේ ප්‍රධාන ප්‍රවෘත්ති:`;
-  
-  return {
-    message,
-    type: 'news',
-    metadata: newsItems
-  };
+  try {
+    // Extract query topic if specified
+    const topicMatch = userMessage.match(/news about\s+([^.!?]+)|([^.!?]+)\s*ගැන.*ප්‍රවෘත්ති|ප්‍රවෘත්ති.*([^.!?]+)/i);
+    const query = topicMatch ? (topicMatch[1] || topicMatch[2] || topicMatch[3])?.trim() : 'Sri Lanka';
+
+    const { data, error } = await supabase.functions.invoke('tools-news', {
+      body: { 
+        query: query,
+        country: 'lk'
+      }
+    });
+
+    if (error) throw error;
+
+    const newsItems: NewsItem[] = data || [];
+    
+    let message = query === 'Sri Lanka' 
+      ? `අද දිනයේ ප්‍රධාන ප්‍රවෘත්ති:` 
+      : `${query} ගැන නවතම ප්‍රවෘත්ති:`;
+    
+    // Use paraphrase to make the message more natural
+    if (newsItems.length > 0) {
+      message = await paraphraseToSinhala(message);
+    }
+    
+    return {
+      message,
+      type: 'news',
+      metadata: newsItems
+    };
+  } catch (error) {
+    console.error('News query error:', error);
+    return {
+      message: "ප්‍රවෘත්ති ලබා ගැනීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
+      type: 'news'
+    };
+  }
 }
 
 async function handleWikipediaQuery(userMessage: string): Promise<ProcessedResponse> {
-  // Extract search term
-  const searchTermMatch = userMessage.match(/about\s+(\w+)|(\w+)\s+ගැන|what is\s+(\w+)|(\w+)\s+කුමක්ද/i);
-  const searchTerm = searchTermMatch ? (searchTermMatch[1] || searchTermMatch[2] || searchTermMatch[3] || searchTermMatch[4]) : userMessage.split(' ').slice(-1)[0];
-  
-  const wikiResults: WikipediaResult[] = await searchWikipediaMock(searchTerm);
-  
-  const message = `${searchTerm} ගැන විකිපීඩියා තොරතුරු:`;
-  
-  return {
-    message,
-    type: 'wikipedia',
-    metadata: wikiResults
-  };
+  try {
+    // Extract search term
+    const searchTermMatch = userMessage.match(/about\s+([^.!?]+)|([^.!?]+)\s+ගැන|what is\s+([^.!?]+)|([^.!?]+)\s+කුමක්ද/i);
+    let searchTerm = searchTermMatch ? (searchTermMatch[1] || searchTermMatch[2] || searchTermMatch[3] || searchTermMatch[4])?.trim() : userMessage.split(' ').slice(-1)[0];
+    
+    // If search term is in Sinhala, translate to English for API call
+    if (/[\u0D80-\u0DFF]/.test(searchTerm)) {
+      const englishTerm = await translateToEnglish(searchTerm);
+      
+      const { data, error } = await supabase.functions.invoke('tools-wikipedia', {
+        body: { 
+          query: englishTerm,
+          language: 'en'
+        }
+      });
+
+      if (error) throw error;
+
+      const wikiResults: WikipediaResult[] = [{
+        title: data.title,
+        summary: await paraphraseToSinhala(data.summary),
+        url: data.url
+      }];
+      
+      const message = await paraphraseToSinhala(`Information about ${searchTerm}:`);
+      
+      return {
+        message,
+        type: 'wikipedia',
+        metadata: wikiResults
+      };
+    } else {
+      const { data, error } = await supabase.functions.invoke('tools-wikipedia', {
+        body: { 
+          query: searchTerm,
+          language: 'si'
+        }
+      });
+
+      if (error) throw error;
+
+      const wikiResults: WikipediaResult[] = [{
+        title: data.title,
+        summary: data.summary,
+        url: data.url
+      }];
+      
+      const message = `${searchTerm} ගැන විකිපීඩියා තොරතුරු:`;
+      
+      return {
+        message,
+        type: 'wikipedia',
+        metadata: wikiResults
+      };
+    }
+  } catch (error) {
+    console.error('Wikipedia query error:', error);
+    return {
+      message: "විකිපීඩියා තොරතුරු ලබා ගැනීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
+      type: 'wikipedia'
+    };
+  }
+}
+
+async function handleSearchQuery(userMessage: string): Promise<ProcessedResponse> {
+  try {
+    // Extract search query
+    const searchMatch = userMessage.match(/search\s+(.+)|සොයන්න\s+(.+)|find\s+(.+)|සොයා\s+(.+)/i);
+    let query = searchMatch ? (searchMatch[1] || searchMatch[2] || searchMatch[3] || searchMatch[4])?.trim() : userMessage;
+    
+    // If query is in Sinhala, translate to English for API call
+    if (/[\u0D80-\u0DFF]/.test(query)) {
+      query = await translateToEnglish(query);
+    }
+
+    const { data, error } = await supabase.functions.invoke('tools-search', {
+      body: { 
+        query,
+        num: 5
+      }
+    });
+
+    if (error) throw error;
+
+    const searchResults = data || [];
+    
+    let message = await paraphraseToSinhala(`Search results for: ${query}`);
+    
+    return {
+      message,
+      type: 'search',
+      metadata: searchResults
+    };
+  } catch (error) {
+    console.error('Search query error:', error);
+    return {
+      message: "වෙබ් සෙවීම සිදු කිරීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
+      type: 'search'
+    };
+  }
 }
 
 async function handleGeneralQuery(userMessage: string): Promise<ProcessedResponse> {
-  const aiResponse = await getChatResponse(userMessage);
-  
-  return {
-    message: aiResponse,
-    type: 'general'
-  };
+  try {
+    const aiResponse = await getChatResponse(userMessage);
+    
+    return {
+      message: aiResponse,
+      type: 'general'
+    };
+  } catch (error) {
+    console.error('General query error:', error);
+    return {
+      message: "මට ඔබේ ප්‍රශ්නයට පිළිතුරු දීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
+      type: 'general'
+    };
+  }
 }

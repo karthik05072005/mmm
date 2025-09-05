@@ -1,1 +1,22 @@
 project_id = "ridhsvayudjvnnidgpss"
+
+[functions.tools-news]
+verify_jwt = false
+
+[functions.tools-search]
+verify_jwt = false
+
+[functions.tools-weather]
+verify_jwt = false
+
+[functions.tools-translate]
+verify_jwt = false
+
+[functions.tools-wikipedia]
+verify_jwt = false
+
+[functions.tools-paraphrase]
+verify_jwt = false
+
+[functions.tools-gemini]
+verify_jwt = false

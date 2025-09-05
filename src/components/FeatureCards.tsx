@@ -1,5 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { Cloud, Globe, Newspaper, BookOpen } from "lucide-react";
+import { Cloud, Globe, Newspaper, BookOpen, Search } from "lucide-react";
 
 interface FeatureCardsProps {
   onFeatureClick: (query: string) => void;
@@ -30,11 +30,17 @@ const FeatureCards = ({ onFeatureClick }: FeatureCardsProps) => {
       title: "විකිපීඩියා",
       description: "ඕනෑම දෙයක් සොයන්න",
       query: "ශ්‍රී ලංකාව ගැන"
+    },
+    {
+      icon: <Search className="w-5 h-5" />,
+      title: "වෙබ් සෙවීම",
+      description: "ගූගල් සෙවීම",
+      query: "search artificial intelligence"
     }
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3 mb-6">
+    <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
       {features.map((feature, index) => (
         <Card 
           key={index}

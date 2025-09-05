@@ -16,7 +16,7 @@ interface Message {
   text: string;
   isUser: boolean;
   timestamp: Date;
-  type?: 'general' | 'weather' | 'translate' | 'news' | 'wikipedia';
+  type?: 'general' | 'weather' | 'translate' | 'news' | 'wikipedia' | 'search';
   metadata?: any;
 }
 
