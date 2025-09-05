@@ -88,12 +88,18 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
   const handleSendMessage = async () => {
     if (!inputMessage.trim()) return;
 
+    console.log('Sending message:', inputMessage);
+    console.log('Current user:', user);
+    console.log('Current session:', currentSession);
+
     let session = currentSession;
     
     // Create session if user is logged in but no current session
     if (user && !session) {
+      console.log('Creating new session...');
       session = await createSession();
       if (!session) return;
+      console.log('New session created:', session);
     }
 
     const userMessage: Message = {
@@ -103,12 +109,14 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
       timestamp: new Date()
     };
 
-      // Update messages based on user state
-      if (user && session) {
-        await saveMessage(session.id, 'user', inputMessage);
-      } else {
-        setLocalMessages(prev => [...prev, userMessage]);
-      }
+    // Update messages based on user state
+    if (user && session) {
+      console.log('Saving user message to database...');
+      await saveMessage(session.id, 'user', inputMessage);
+    } else {
+      console.log('Adding message to local state...');
+      setLocalMessages(prev => [...prev, userMessage]);
+    }
 
     const messageText = inputMessage;
     setInputMessage("");
@@ -117,7 +125,9 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
     try {
       // Get conversation context for memory
       const context = user && session ? await getConversationSummary(session.id) : null;
+      console.log('Getting AI response...', { context });
       const aiResponse = await getAIResponse(messageText, context || undefined);
+      console.log('AI response received:', aiResponse);
       
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
@@ -130,6 +140,7 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
 
       // Save to database or local state
       if (user && session) {
+        console.log('Saving assistant message to database...');
         await saveMessage(
           session.id, 
           'assistant', 
@@ -138,6 +149,7 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
           aiResponse.metadata
         );
       } else {
+        console.log('Adding assistant message to local state...');
         setLocalMessages(prev => [...prev, botMessage]);
       }
     } catch (error) {

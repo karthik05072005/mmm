@@ -380,6 +380,7 @@ async function handleSearchQuery(userMessage: string): Promise<ProcessedResponse
 
 async function handleGeneralQuery(userMessage: string): Promise<ProcessedResponse> {
   try {
+    console.log('Calling Gemini function for message:', userMessage);
     const aiResponse = await getChatResponse(userMessage);
     
     return {
@@ -388,6 +389,7 @@ async function handleGeneralQuery(userMessage: string): Promise<ProcessedRespons
     };
   } catch (error) {
     console.error('General query error:', error);
+    // Try fallback to direct Gemini if edge function fails
     return {
       message: "මට ඔබේ ප්‍රශ්නයට පිළිතුරු දීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
       type: 'general'

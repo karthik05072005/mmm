@@ -2,11 +2,17 @@ import { supabase } from '@/integrations/supabase/client';
 
 export async function getChatResponse(userMessage: string): Promise<string> {
   try {
+    console.log('Calling tools-gemini function...');
     const { data, error } = await supabase.functions.invoke('tools-gemini', {
       body: { message: userMessage }
     });
 
-    if (error) throw error;
+    if (error) {
+      console.error('Supabase function error:', error);
+      throw error;
+    }
+    
+    console.log('Gemini response received:', data);
     return data.response;
   } catch (error) {
     console.error('Gemini API Error:', error);
