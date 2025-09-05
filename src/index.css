@@ -1,0 +1,158 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    /* Sinhala Chatbot Design System */
+    --background: 42 48% 90%; /* Champagne Beige */
+    --foreground: 0 0% 20%; /* Charcoal Gray */
+
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 20%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 20%;
+
+    /* Primary: Turquoise */
+    --primary: 181 65% 55%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Royal Blue for headings */
+    --heading: 218 100% 22%;
+    --heading-foreground: 0 0% 100%;
+
+    /* Rose Pink accent */
+    --accent: 320 100% 70%;
+    --accent-foreground: 0 0% 100%;
+
+    --secondary: 42 48% 95%;
+    --secondary-foreground: 0 0% 20%;
+
+    --muted: 42 30% 85%;
+    --muted-foreground: 0 0% 40%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 42 20% 80%;
+    --input: 0 0% 100%;
+    --ring: 181 65% 55%;
+
+    --radius: 0.5rem;
+
+    --sidebar-background: 0 0% 98%;
+
+    --sidebar-foreground: 240 5.3% 26.1%;
+
+    --sidebar-primary: 240 5.9% 10%;
+
+    --sidebar-primary-foreground: 0 0% 98%;
+
+    --sidebar-accent: 240 4.8% 95.9%;
+
+    --sidebar-accent-foreground: 240 5.9% 10%;
+
+    --sidebar-border: 220 13% 91%;
+
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .dark {
+    --background: 218 100% 10%;
+    --foreground: 0 0% 95%;
+
+    --card: 218 100% 15%;
+    --card-foreground: 0 0% 95%;
+
+    --popover: 218 100% 15%;
+    --popover-foreground: 0 0% 95%;
+
+    --primary: 181 65% 55%;
+    --primary-foreground: 0 0% 100%;
+
+    --heading: 320 100% 70%;
+    --heading-foreground: 0 0% 100%;
+
+    --accent: 320 100% 70%;
+    --accent-foreground: 0 0% 100%;
+
+    --secondary: 218 50% 20%;
+    --secondary-foreground: 0 0% 95%;
+
+    --muted: 218 30% 25%;
+    --muted-foreground: 0 0% 70%;
+
+    --destructive: 0 62.8% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 218 30% 25%;
+    --input: 218 50% 20%;
+    --ring: 181 65% 55%;
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-poppins;
+  }
+
+  /* Chat animations */
+  .message-enter {
+    animation: messageSlideIn 0.3s ease-out;
+  }
+
+  .typing-dots {
+    animation: typingPulse 1.5s infinite;
+  }
+}
+
+@keyframes messageSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes typingPulse {
+  0%, 60%, 100% {
+    opacity: 0.4;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+@layer components {
+  .chat-bubble-user {
+    @apply bg-primary text-primary-foreground rounded-2xl rounded-br-md px-4 py-3 max-w-xs ml-auto;
+  }
+  
+  .chat-bubble-bot {
+    @apply bg-card text-card-foreground rounded-2xl rounded-bl-md px-4 py-3 max-w-xs mr-auto border;
+  }
+  
+  .floating-input {
+    @apply fixed bottom-6 left-1/2 transform -translate-x-1/2 w-full max-w-2xl mx-auto px-4;
+  }
+}
