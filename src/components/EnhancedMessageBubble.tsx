@@ -51,10 +51,10 @@ const EnhancedMessageBubble = ({
                   <p className="text-2xl font-bold">{metadata.temperature}°C</p>
                   <p className="text-xs text-muted-foreground capitalize">{metadata.condition}</p>
                 </div>
-                <div className="text-right text-xs text-muted-foreground">
-                  <p>ආර්ද්‍රතාව: {metadata.humidity}%</p>
-                  <p>සුළං: {metadata.windSpeed} km/h</p>
-                </div>
+                 <div className="text-right text-xs text-muted-foreground">
+                   {typeof metadata.humidity === 'number' && <p>ආර්ද්‍රතාව: {metadata.humidity}%</p>}
+                   <p>සුළං: {metadata.windSpeed} km/h</p>
+                 </div>
               </div>
             </div>
           );

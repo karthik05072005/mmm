@@ -40,9 +40,14 @@ export interface ProcessedResponse {
 function detectQueryType(message: string): 'weather' | 'translate' | 'news' | 'wikipedia' | 'search' | 'general' {
   const lowerMessage = message.toLowerCase();
   
-  // Weather queries
-  if (lowerMessage.includes('weather') || lowerMessage.includes('කාලගුණය') || 
-      lowerMessage.includes('temperature') || lowerMessage.includes('උෂ්ණත්වය')) {
+  // Weather queries (support Sinhala variations like "කාලගුණ", "කාලගුණය")
+  if (
+    lowerMessage.includes('weather') ||
+    lowerMessage.includes('කාලගුණ') ||
+    lowerMessage.includes('කාලගුණය') ||
+    lowerMessage.includes('temperature') ||
+    lowerMessage.includes('උෂ්ණත්වය')
+  ) {
     return 'weather';
   }
   
@@ -139,9 +144,12 @@ export async function processUserQuery(userMessage: string): Promise<ProcessedRe
 
 async function handleWeatherQuery(userMessage: string): Promise<ProcessedResponse> {
   try {
-    // Extract location from message or use default
-    const locationMatch = userMessage.match(/in\s+(\w+)|(\w+)\s*weather|කාලගුණය\s*(\w+)/i);
-    let location = locationMatch ? locationMatch[1] || locationMatch[2] || locationMatch[3] : "කොළඹ";
+    // Extract location from message or use default (supports Sinhala before/after 'කාලගුණ')
+    const locationMatch = userMessage.match(
+      /(?:in\s+([A-Za-z\u0D80-\u0DFF\s]+))|(?:([A-Za-z\u0D80-\u0DFF]+)\s*weather)|(?:([\u0D80-\u0DFFA-Za-z]+)\s*(?:කාලගුණය|කාලගුණ))/i
+    );
+    const locationRaw = locationMatch ? (locationMatch[1] || locationMatch[2] || locationMatch[3])?.trim() : "";
+    let location = locationRaw || "කොළඹ";
     
     // If location is in Sinhala, translate to English for API call
     if (/[\u0D80-\u0DFF]/.test(location)) {
@@ -165,15 +173,27 @@ async function handleWeatherQuery(userMessage: string): Promise<ProcessedRespons
     const conditionInSinhala = {
       'sunny': 'අව්ව',
       'clear': 'අව්ව',
+      'clouds': 'වලාකුළු',
       'cloudy': 'වලාකුළු',
       'overcast': 'වලාකුළු',
-      'rainy': 'වැස්ස',
       'rain': 'වැස්ස',
+      'rainy': 'වැස්ස',
+      'drizzle': 'සුළු වැසි',
+      'fog': 'මියාගු',
+      'snow': 'හිම',
+      'thunderstorm': 'ගිනිඊළි සහ ගිගුරුම්',
       'partly cloudy': 'සාමාන්‍ය වලාකුළු',
-      'scattered clouds': 'සාමාන්‍ය වලාකුළු'
-    }[weatherData.condition.toLowerCase()] || weatherData.condition;
+      'scattered clouds': 'සාමාන්‍ය වලාකුළු',
+      'unknown': 'නියම නොවූ'
+    }[String(weatherData.condition).toLowerCase()] || weatherData.condition;
     
-    const message = `${weatherData.location} හි කාලගුණය: ${weatherData.temperature}°C උෂ්ණත්වය සමඟ ${conditionInSinhala}. ආර්ද්‍රතාව ${weatherData.humidity}% සහ සුළං වේගය ${weatherData.windSpeed} km/h.`;
+    const parts: (string | undefined)[] = [
+      `${weatherData.location} හි කාලගුණය: ${weatherData.temperature}°C`,
+      `${conditionInSinhala} තත්ත්වය`,
+      typeof weatherData.humidity === 'number' ? `ආර්ද්‍රතාව ${weatherData.humidity}%` : undefined,
+      `සුළං වේගය ${weatherData.windSpeed} km/h`,
+    ];
+    const message = parts.filter(Boolean).join('. ') + '.';
     
     return {
       message,
