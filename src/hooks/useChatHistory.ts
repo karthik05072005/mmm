@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { supabase, ChatSession, ChatMessage, MemorySummary } from '@/lib/supabase'
+import { supabase } from '@/integrations/supabase/client'
+import { ChatSession, ChatMessage, MemorySummary } from '@/lib/supabase'
 import { useAuth } from './useAuth'
 import { toast } from 'sonner'
 
@@ -70,7 +71,7 @@ export const useChatHistory = () => {
         .order('created_at', { ascending: true })
 
       if (error) throw error
-      setMessages(data || [])
+      setMessages((data as ChatMessage[]) || [])
     } catch (error) {
       console.error('Error loading messages:', error)
       toast.error('පණිවිඩ ලෝඩ් කිරීමේදී දෝෂයක් ඇතිවිය')
@@ -108,7 +109,7 @@ export const useChatHistory = () => {
 
       if (error) throw error
 
-      setMessages(prev => [...prev, data])
+      setMessages(prev => [...prev, data as ChatMessage])
       
       // Update session's updated_at timestamp
       await supabase
