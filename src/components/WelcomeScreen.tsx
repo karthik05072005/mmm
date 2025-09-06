@@ -31,12 +31,25 @@ const WelcomeScreen = ({ onStartChat }: WelcomeScreenProps) => {
           </div>
         </div>
         
-          <Button 
-            onClick={onStartChat}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-6 text-lg rounded-full font-poppins font-semibold transition-all hover:scale-105 shadow-lg"
-          >
-            කතාබස් ආරම්භ කරන්න
-          </Button>
+          <div className="flex gap-4 justify-center">
+            <Button 
+              onClick={onStartChat}
+              className="bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-6 text-lg rounded-full font-poppins font-semibold transition-all hover:scale-105 shadow-lg"
+            >
+              කතාබස් ආරම්භ කරන්න
+            </Button>
+            
+            <Button 
+              onClick={() => {
+                // Navigate to auth screen - we'll handle this in the parent component
+                window.dispatchEvent(new CustomEvent('navigateToAuth'));
+              }}
+              variant="outline"
+              className="border-primary text-primary hover:bg-primary/10 px-6 py-6 text-lg rounded-full font-poppins font-semibold transition-all hover:scale-105 shadow-md"
+            >
+              ලොගින් / ගිණුම් සෑදීම
+            </Button>
+          </div>
         
         <div className="mt-8 text-center">
           <p className="text-sm text-muted-foreground font-poppins mb-4">
