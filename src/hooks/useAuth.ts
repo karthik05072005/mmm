@@ -27,6 +27,8 @@ export const useAuth = () => {
           toast.success('ඔබ සාර්ථකව ලොග් වී ඇත!')
         } else if (event === 'SIGNED_OUT') {
           toast.success('ඔබ ලොග් අවුට් වී ඇත!')
+        } else if (event === 'SIGNED_UP') {
+          toast.success('ගිණුම සාර්ථකව සාදන ලදී!')
         }
       }
     )
@@ -36,6 +38,7 @@ export const useAuth = () => {
 
   const signInWithGoogle = async () => {
     try {
+      setLoading(true)
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -44,36 +47,48 @@ export const useAuth = () => {
       })
 
       if (error) {
-        toast.error('ගූගල් ලොගින් අසාර්ථකයි')
+        console.error('Google sign in error:', error)
+        toast.error('Google ලොගින් අසාර්ථකයි: ' + error.message)
         throw error
       }
     } catch (error) {
       console.error('Error signing in with Google:', error)
-      toast.error('ලොගින්වීමේදී දෝෂයක් ඇතිවිය')
+      throw error
+    } finally {
+      setLoading(false)
     }
   }
 
   const signInWithEmail = async (email: string, password: string) => {
     try {
+      setLoading(true)
       const { error } = await supabase.auth.signInWithPassword({
         email,
         password
       })
 
       if (error) {
-        toast.error('ඊමේල් හෝ මුරපදය වැරදියි')
+        console.error('Email sign in error:', error)
+        if (error.message.includes('Invalid login credentials')) {
+          toast.error('ඊමේල් හෝ මුරපදය වැරදියි')
+        } else {
+          toast.error('ලොගින්වීමේදී දෝෂයක් ඇතිවිය: ' + error.message)
+        }
         throw error
       }
 
-      toast.success('ඔබ සාර්ථකව ලොග් වී ඇත!')
+      // Success toast is handled by auth state change
     } catch (error) {
       console.error('Error signing in with email:', error)
-      toast.error('ලොගින්වීමේදී දෝෂයක් ඇතිවිය')
+      throw error
+    } finally {
+      setLoading(false)
     }
   }
 
   const signUpWithEmail = async (email: string, password: string, name?: string) => {
     try {
+      setLoading(true)
       const { error } = await supabase.auth.signUp({
         email,
         password,
@@ -85,24 +100,38 @@ export const useAuth = () => {
       })
 
       if (error) {
-        toast.error('ගිණුම් සෑදීමේදී දෝෂයක් ඇතිවිය')
+        console.error('Email sign up error:', error)
+        if (error.message.includes('User already registered')) {
+          toast.error('මෙම ඊමේල් ලිපිනය දැනටමත් ලියාපදිංචි කර ඇත')
+        } else {
+          toast.error('ගිණුම් සෑදීමේදී දෝෂයක් ඇතිවිය: ' + error.message)
+        }
         throw error
       }
 
-      toast.success('ගිණුම සාර්ථකව සාදන ලදී! ඔබේ ඊමේලය පරීක්ෂා කරන්න.')
+      // Success toast is handled by auth state change
     } catch (error) {
       console.error('Error signing up:', error)
-      toast.error('ගිණුම් සෑදීමේදී දෝෂයක් ඇතිවිය')
+      throw error
+    } finally {
+      setLoading(false)
     }
   }
 
   const signOut = async () => {
     try {
+      setLoading(true)
       const { error } = await supabase.auth.signOut()
-      if (error) throw error
+      if (error) {
+        console.error('Sign out error:', error)
+        toast.error('ලොග් අවුට් වීමේදී දෝෂයක් ඇතිවිය')
+        throw error
+      }
     } catch (error) {
       console.error('Error signing out:', error)
-      toast.error('ලොග් අවුට් වීමේදී දෝෂයක් ඇතිවිය')
+      throw error
+    } finally {
+      setLoading(false)
     }
   }
 
