@@ -17,7 +17,7 @@ const Index = () => {
     return () => window.removeEventListener('navigateToAuth', handleNavigateToAuth);
   }, []);
 
-  // Only auto-redirect to chat if user logs in from auth screen
+  // Only auto-redirect to chat if user logs in from auth screen (not on page load)
   useEffect(() => {
     if (user && currentView === "auth") {
       setCurrentView("chat");
