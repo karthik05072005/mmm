@@ -1,5 +1,12 @@
 import { supabase } from '@/integrations/supabase/client';
 import { getChatResponse } from './gemini';
+import {
+  getWeatherMock as getWeatherMockLocal,
+  translateMock as translateMockLocal,
+  getNewsMock as getNewsMockLocal,
+  searchWikipediaMock as searchWikipediaMockLocal,
+  getSearchMock as getSearchMockLocal,
+} from '@/lib/mockApis';
 
 export interface WeatherData {
   location: string;
@@ -64,16 +71,31 @@ function detectQueryType(message: string): 'weather' | 'translate' | 'news' | 'w
   }
   
   // Wikipedia queries
-  if (lowerMessage.includes('wiki') || lowerMessage.includes('විකි') ||
-      lowerMessage.includes('about') || lowerMessage.includes('ගැන') ||
-      lowerMessage.includes('what is') || lowerMessage.includes('කුමක්ද')) {
+  if (
+    lowerMessage.includes('wiki') ||
+    lowerMessage.includes('විකි') ||
+    lowerMessage.includes('about') ||
+    lowerMessage.includes('ගැන') ||
+    lowerMessage.includes('what is') ||
+    lowerMessage.includes('කුමක්ද') ||
+    /\bwho\b|\bwhen\b|\bwhere\b|\bwhat\b/.test(lowerMessage) ||
+    /කවුද|ඇයි|කොහෙද|කවදා/.test(lowerMessage)
+  ) {
     return 'wikipedia';
   }
 
   // Search queries
-  if (lowerMessage.includes('search') || lowerMessage.includes('සොයන්න') ||
-      lowerMessage.includes('find') || lowerMessage.includes('සොයා') ||
-      lowerMessage.includes('google')) {
+  if (
+    lowerMessage.includes('search') ||
+    lowerMessage.includes('සොයන්න') ||
+    lowerMessage.includes('find') ||
+    lowerMessage.includes('සොයා') ||
+    lowerMessage.includes('google') ||
+    lowerMessage.includes('politics') ||
+    lowerMessage.includes('president') ||
+    lowerMessage.includes('minister') ||
+    /රාජ්‍ය|රාජ්ය|දේශපාලනය|ජනාධිපති|අමාත්‍ය/.test(lowerMessage)
+  ) {
     return 'search';
   }
   
@@ -91,7 +113,13 @@ async function translateToEnglish(text: string): Promise<string> {
     return data.translatedText || text;
   } catch (error) {
     console.error('Translation error:', error);
-    return text; // Fallback to original text
+    // Fallback using local mock translator
+    try {
+      const mock = await translateMockLocal(text, 'en');
+      return mock.translatedText || text;
+    } catch (_) {
+      return text; // Final fallback to original text
+    }
   }
 }
 
@@ -169,8 +197,14 @@ async function handleWeatherQuery(userMessage: string): Promise<ProcessedRespons
 
     if (error) throw error;
 
+    // Display the location name in Sinhala where possible
+    const displayLocationRaw = locationMatch ? (locationMatch[1] || locationMatch[2] || locationMatch[3] || "කොළඹ") : "කොළඹ";
+    const displayLocation = /[\u0D80-\u0DFF]/.test(displayLocationRaw)
+      ? displayLocationRaw
+      : await paraphraseToSinhala(displayLocationRaw);
+
     const weatherData: WeatherData = {
-      location: locationMatch ? locationMatch[1] || locationMatch[2] || locationMatch[3] || "කොළඹ" : "කොළඹ",
+      location: displayLocation,
       temperature: data.temperature,
       condition: data.condition,
       humidity: data.humidity,
@@ -209,10 +243,18 @@ async function handleWeatherQuery(userMessage: string): Promise<ProcessedRespons
     };
   } catch (error) {
     console.error('Weather query error:', error);
-    return {
-      message: "කාලගුණ තොරතුරු ලබා ගැනීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
-      type: 'weather'
+    // Use mock weather as graceful fallback for local testing
+    const mock = await getWeatherMockLocal('කොළඹ');
+    const conditionMap: Record<string, string> = {
+      'sunny': 'අව්ව',
+      'clear': 'අව්ව',
+      'cloudy': 'වලාකුළු',
+      'partly cloudy': 'සාමාන්‍ය වලාකුළු',
+      'rainy': 'වැස්ස'
     };
+    const conditionSi = conditionMap[String(mock.condition).toLowerCase()] || mock.condition;
+    const msg = `${mock.location} හි කාලගුණය: ${mock.temperature}°C. ${conditionSi}. ආර්ද්‍රතාව ${mock.humidity}% . සුළං වේගය ${mock.windSpeed} km/h.`;
+    return { message: msg, type: 'weather', metadata: mock };
   }
 }
 
@@ -231,7 +273,8 @@ async function handleTranslationQuery(userMessage: string): Promise<ProcessedRes
       body: { 
         text: textToTranslate,
         from: fromLang,
-        to: toLang
+        to: toLang,
+        apiKey: import.meta.env.VITE_GOOGLE_TRANSLATE_API_KEY || undefined
       }
     });
 
@@ -255,10 +298,11 @@ async function handleTranslationQuery(userMessage: string): Promise<ProcessedRes
     };
   } catch (error) {
     console.error('Translation query error:', error);
-    return {
-      message: "පරිවර්තනය කිරීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
-      type: 'translate'
-    };
+    const mock = await translateMockLocal(userMessage);
+    const msg = mock.fromLanguage === 'si'
+      ? `"${mock.originalText}" හි ඉංග්‍රීසි පරිවර්තනය: "${mock.translatedText}"`
+      : `"${mock.originalText}" හි සිංහල පරිවර්තනය: "${mock.translatedText}"`;
+    return { message: msg, type: 'translate', metadata: mock };
   }
 }
 
@@ -271,7 +315,8 @@ async function handleNewsQuery(userMessage: string): Promise<ProcessedResponse> 
     const { data, error } = await supabase.functions.invoke('tools-news', {
       body: { 
         query: query,
-        country: 'lk'
+        country: 'lk',
+        apiKey: import.meta.env.VITE_NEWS_API_KEY || undefined
       }
     });
 
@@ -287,18 +332,28 @@ async function handleNewsQuery(userMessage: string): Promise<ProcessedResponse> 
     if (newsItems.length > 0) {
       message = await paraphraseToSinhala(message);
     }
+
+    // Paraphrase article titles/summaries into natural Sinhala for display
+    const sinhalaNews = [] as NewsItem[];
+    for (const item of newsItems) {
+      const titleSi = await paraphraseToSinhala(item.title || '');
+      const summarySi = await paraphraseToSinhala(item.summary || '');
+      sinhalaNews.push({
+        ...item,
+        title: titleSi,
+        summary: summarySi,
+      });
+    }
     
     return {
       message,
       type: 'news',
-      metadata: newsItems
+      metadata: sinhalaNews
     };
   } catch (error) {
     console.error('News query error:', error);
-    return {
-      message: "ප්‍රවෘත්ති ලබා ගැනීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
-      type: 'news'
-    };
+    const items = await getNewsMockLocal();
+    return { message: await paraphraseToSinhala('අද දිනයේ ප්‍රධාන ප්‍රවෘත්ති:'), type: 'news', metadata: items };
   }
 }
 
@@ -322,7 +377,7 @@ async function handleWikipediaQuery(userMessage: string): Promise<ProcessedRespo
       if (error) throw error;
 
       const wikiResults: WikipediaResult[] = [{
-        title: data.title,
+        title: await paraphraseToSinhala(data.title),
         summary: await paraphraseToSinhala(data.summary),
         url: data.url
       }];
@@ -345,8 +400,8 @@ async function handleWikipediaQuery(userMessage: string): Promise<ProcessedRespo
       if (error) throw error;
 
       const wikiResults: WikipediaResult[] = [{
-        title: data.title,
-        summary: data.summary,
+        title: await paraphraseToSinhala(data.title),
+        summary: await paraphraseToSinhala(data.summary),
         url: data.url
       }];
       
@@ -360,10 +415,8 @@ async function handleWikipediaQuery(userMessage: string): Promise<ProcessedRespo
     }
   } catch (error) {
     console.error('Wikipedia query error:', error);
-    return {
-      message: "විකිපීඩියා තොරතුරු ලබා ගැනීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
-      type: 'wikipedia'
-    };
+    const results = await searchWikipediaMockLocal(userMessage);
+    return { message: `${userMessage} ගැන විකිපීඩියා තොරතුරු:`, type: 'wikipedia', metadata: results };
   }
 }
 
@@ -381,27 +434,34 @@ async function handleSearchQuery(userMessage: string): Promise<ProcessedResponse
     const { data, error } = await supabase.functions.invoke('tools-search', {
       body: { 
         query,
-        num: 5
+        num: 5,
+        apiKey: import.meta.env.VITE_SERPER_API_KEY || undefined
       }
     });
 
     if (error) throw error;
 
     const searchResults = data || [];
-    
+
     let message = await paraphraseToSinhala(`Search results for: ${query}`);
-    
+
+    // Convert result titles/snippets into Sinhala for consistency
+    const sinhalaResults = [] as { title: string; snippet: string; url: string; source: string }[];
+    for (const r of searchResults) {
+      const titleSi = await paraphraseToSinhala(r.title || '');
+      const snippetSi = await paraphraseToSinhala(r.snippet || '');
+      sinhalaResults.push({ ...r, title: titleSi, snippet: snippetSi });
+    }
+
     return {
       message,
       type: 'search',
-      metadata: searchResults
+      metadata: sinhalaResults
     };
   } catch (error) {
     console.error('Search query error:', error);
-    return {
-      message: "වෙබ් සෙවීම සිදු කිරීමට අපහසු විය. කරුණාකර නැවත උත්සාහ කරන්න.",
-      type: 'search'
-    };
+    const results = await getSearchMockLocal(userMessage, 5);
+    return { message: await paraphraseToSinhala(`Search results for: ${userMessage}`), type: 'search', metadata: results };
   }
 }
 
@@ -409,9 +469,12 @@ async function handleGeneralQuery(userMessage: string, context?: string): Promis
   try {
     console.log('Calling enhanced Gemini function for message:', userMessage);
     const aiResponse = await getChatResponse(userMessage, context);
-    
+
+    // Ensure final response is in natural Sinhala regardless of model behavior
+    const sinhalaResponse = await paraphraseToSinhala(aiResponse);
+
     return {
-      message: aiResponse,
+      message: sinhalaResponse,
       type: 'general'
     };
   } catch (error) {

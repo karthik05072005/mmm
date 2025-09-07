@@ -4,7 +4,6 @@ import { Input } from "@/components/ui/input";
 import { ArrowLeft, Send, Sparkles, History, RotateCcw } from "lucide-react";
 import EnhancedMessageBubble from "./EnhancedMessageBubble";
 import TypingIndicator from "./TypingIndicator";
-import FeatureCards from "./FeatureCards";
 import { ChatSidebar } from "./ChatSidebar";
 import { processUserQuery } from "@/lib/queryProcessor";
 import { useAuth } from "@/hooks/useAuth";
@@ -31,7 +30,8 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
     messages: dbMessages, 
     saveMessage, 
     createSession,
-    getConversationSummary
+    getConversationSummary,
+    saveConversationSummary
   } = useChatHistory();
   
   const [localMessages, setLocalMessages] = useState<Message[]>([
@@ -83,6 +83,34 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
     }
     
     return await processUserQuery(contextualMessage);
+  };
+
+  // After each assistant reply, keep a compact Sinhala memory summary
+  const updateMemorySummary = async (
+    sessionId: string,
+    lastUser: string,
+    lastAssistant: string
+  ) => {
+    try {
+      const previous = await getConversationSummary(sessionId);
+      const baseContext = previous ? `පෙර සාරාංශය: ${previous}` : 'පෙර සාරාංශයක් නොමැත';
+      const memoryPrompt = `${baseContext}
+
+නව පණිවුඩ:
+• පරිශීලක: ${lastUser}
+• සහායක: ${lastAssistant}
+
+කරුණාකර කතාබහ සාරාංශය 2-3 වාක්‍යයකින් සිංහලයෙන් යාවත්කාලීන කරන්න. පරිශීලකයේ අවශ්‍යතා/අභිරුචි/දීර්ඝකාලීන සන්දර්භය අවශ්‍ය තැන ලක්ෂ්‍ය කරන්න. ප‍්‍රතිචාරය ලෙස සාරාංශය පමණක් දෙන්න.`;
+
+      // Reuse existing AI pipeline to generate Sinhala summary
+      const { getChatResponse } = await import('@/lib/gemini');
+      const summary = await getChatResponse(memoryPrompt);
+
+      const newCount = (dbMessages?.length || 0) + 2; // user + assistant just added
+      await saveConversationSummary(sessionId, summary, newCount);
+    } catch (e) {
+      console.error('Memory summary update failed:', e);
+    }
   };
 
   const handleSendMessage = async () => {
@@ -148,6 +176,9 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
           aiResponse.type,
           aiResponse.metadata
         );
+
+        // Update conversation memory summary in the background
+        updateMemorySummary(session.id, messageText, aiResponse.message);
       } else {
         console.log('Adding assistant message to local state...');
         setLocalMessages(prev => [...prev, botMessage]);
@@ -179,14 +210,7 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
     }
   };
 
-  const handleFeatureClick = (query: string) => {
-    setInputMessage(query);
-    // Auto-send the message
-    setTimeout(() => {
-      const event = { key: "Enter", shiftKey: false, preventDefault: () => {} };
-      handleKeyPress(event as any);
-    }, 100);
-  };
+  
 
   const handleNewChat = () => {
     if (user) {
@@ -258,10 +282,7 @@ const ChatInterface = ({ onBack }: ChatInterfaceProps) => {
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-4 pb-24">
           <div className="max-w-4xl mx-auto">
-            {/* Always show feature cards for easy access */}
-            <div className="mb-6">
-              <FeatureCards onFeatureClick={handleFeatureClick} />
-            </div>
+            
             
             {messages.map((message) => (
               <EnhancedMessageBubble

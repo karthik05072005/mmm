@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { query = 'Sri Lanka', country = 'lk' } = await req.json()
+    const { query = 'Sri Lanka', country = 'lk', apiKey: apiKeyFromBody } = await req.json()
 
     // Get NewsAPI key from secrets
     const supabaseClient = createClient(
@@ -26,11 +26,10 @@ serve(async (req) => {
       .eq('name', 'NEWS_API_KEY')
       .single()
 
-    if (!secrets?.secret) {
+    const apiKey = apiKeyFromBody || secrets?.secret
+    if (!apiKey) {
       throw new Error('News API key not found')
     }
-
-    const apiKey = secrets.secret
     const url = `https://newsapi.org/v2/top-headlines?country=${country}&q=${encodeURIComponent(query)}&apiKey=${apiKey}&pageSize=5`
 
     const response = await fetch(url)

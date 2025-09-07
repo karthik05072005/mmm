@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { text, from = 'si', to = 'en' } = await req.json()
+    const { text, from = 'si', to = 'en', apiKey: apiKeyFromBody } = await req.json()
 
     // Resolve Google Translate API key (prefer Edge Function secret, fallback to vault row)
     const supabaseClient = createClient(
@@ -20,7 +20,7 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
-    let apiKey = Deno.env.get('GOOGLE_TRANSLATE_API_KEY') ?? ''
+    let apiKey = apiKeyFromBody || Deno.env.get('GOOGLE_TRANSLATE_API_KEY') ?? ''
 
     if (!apiKey) {
       const { data: secrets } = await supabaseClient

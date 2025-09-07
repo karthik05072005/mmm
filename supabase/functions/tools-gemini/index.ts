@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { message, context } = await req.json()
+    const { message, context, apiKey: apiKeyFromBody } = await req.json()
 
     // Get Gemini API key from secrets
     const supabaseClient = createClient(
@@ -26,11 +26,10 @@ serve(async (req) => {
       .eq('name', 'GEMINI_API_KEY')
       .single()
 
-    if (!secrets?.secret) {
+    const apiKey = apiKeyFromBody || secrets?.secret
+    if (!apiKey) {
       throw new Error('Gemini API key not found')
     }
-
-    const apiKey = secrets.secret
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`
 
     // Enhanced system instruction for ChatGPT-like behavior

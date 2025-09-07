@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { query, num = 5 } = await req.json()
+    const { query, num = 5, apiKey: apiKeyFromBody } = await req.json()
 
     // Get Serper API key from secrets
     const supabaseClient = createClient(
@@ -26,11 +26,10 @@ serve(async (req) => {
       .eq('name', 'SERPER_API_KEY')
       .single()
 
-    if (!secrets?.secret) {
+    const apiKey = apiKeyFromBody || secrets?.secret
+    if (!apiKey) {
       throw new Error('Serper API key not found')
     }
-
-    const apiKey = secrets.secret
     const url = 'https://google.serper.dev/search'
 
     const response = await fetch(url, {

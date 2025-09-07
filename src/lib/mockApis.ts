@@ -29,6 +29,13 @@ export interface TranslationResult {
   toLanguage: string;
 }
 
+export interface SearchResult {
+  title: string;
+  snippet: string;
+  url: string;
+  source: string;
+}
+
 // Mock Weather API
 export async function getWeatherMock(location: string): Promise<WeatherData> {
   // Simulate API delay
@@ -111,6 +118,21 @@ export async function searchWikipediaMock(query: string): Promise<WikipediaResul
   ];
   
   return mockResults;
+}
+
+// Mock Web Search API
+export async function getSearchMock(query: string, num: number = 5): Promise<SearchResult[]> {
+  await new Promise(resolve => setTimeout(resolve, 700));
+
+  const base = encodeURIComponent(query);
+  const items: SearchResult[] = Array.from({ length: Math.min(num, 5) }).map((_, i) => ({
+    title: `${query} – අදාල තොරතුරු (${i + 1})`,
+    snippet: `${query} පිළිබඳ සරල විස්තරයක් මෙයයි. මෙය ආදර්ශ ප්‍රතිඵලයකි.`,
+    url: `https://example.com/search?q=${base}&r=${i + 1}`,
+    source: 'mock'
+  }));
+
+  return items;
 }
 
 // Function to detect query type and route to appropriate API
