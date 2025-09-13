@@ -323,33 +323,26 @@ async function handleNewsQuery(userMessage: string): Promise<ProcessedResponse> 
     if (error) throw error;
 
     const newsItems: NewsItem[] = data || [];
-    
-    let message = query === 'Sri Lanka' 
-      ? `අද දිනයේ ප්‍රධාන ප්‍රවෘත්ති:` 
-      : `${query} ගැන නවතම ප්‍රවෘත්ති:`;
-    
-    // Use paraphrase to make the message more natural
-    if (newsItems.length > 0) {
-      message = await paraphraseToSinhala(message);
+
+    // Build a rich, linked Sinhala digest message
+    const header = query === 'Sri Lanka' 
+      ? `අද දිනයේ ප්‍රධාන ප්‍රවෘත්ති` 
+      : `${query} ගැන නවතම ප්‍රවෘත්ති`;
+
+    const niceHeader = await paraphraseToSinhala(header);
+
+    const bullets: string[] = [];
+    for (const [i, n] of newsItems.slice(0, 5).entries()) {
+      const titleSi = await paraphraseToSinhala(n.title || '');
+      const summarySi = await paraphraseToSinhala(n.summary || '');
+      const sourceSi = await paraphraseToSinhala(n.source || 'මූලාශ්රය නොදැක්වීය');
+      const timeSi = n.publishedAt || '';
+      bullets.push(`${i + 1}. ${titleSi}\n${summarySi}\nමූලාශ්රය: ${sourceSi} • ${timeSi}\n${n.url}`);
     }
 
-    // Paraphrase article titles/summaries into natural Sinhala for display
-    const sinhalaNews = [] as NewsItem[];
-    for (const item of newsItems) {
-      const titleSi = await paraphraseToSinhala(item.title || '');
-      const summarySi = await paraphraseToSinhala(item.summary || '');
-      sinhalaNews.push({
-        ...item,
-        title: titleSi,
-        summary: summarySi,
-      });
-    }
-    
-    return {
-      message,
-      type: 'news',
-      metadata: sinhalaNews
-    };
+    const message = `${niceHeader}:\n\n${bullets.join('\n\n')}`;
+
+    return { message, type: 'news', metadata: newsItems };
   } catch (error) {
     console.error('News query error:', error);
     const items = await getNewsMockLocal();
@@ -359,64 +352,38 @@ async function handleNewsQuery(userMessage: string): Promise<ProcessedResponse> 
 
 async function handleWikipediaQuery(userMessage: string): Promise<ProcessedResponse> {
   try {
-    // Extract search term
-    const searchTermMatch = userMessage.match(/about\s+([^.!?]+)|([^.!?]+)\s+ගැන|what is\s+([^.!?]+)|([^.!?]+)\s+කුමක්ද/i);
-    let searchTerm = searchTermMatch ? (searchTermMatch[1] || searchTermMatch[2] || searchTermMatch[3] || searchTermMatch[4])?.trim() : userMessage.split(' ').slice(-1)[0];
-    
-    // If search term is in Sinhala, translate to English for API call
-    if (/[\u0D80-\u0DFF]/.test(searchTerm)) {
-      const englishTerm = await translateToEnglish(searchTerm);
-      
-      const { data, error } = await supabase.functions.invoke('tools-wikipedia', {
-        body: { 
-          query: englishTerm,
-          language: 'en'
-        }
-      });
+    // Switch to curated knowledge search (Wikipedia, Britannica, etc.)
+    const termMatch = userMessage.match(/about\s+([^.!?]+)|([^.!?]+)\s+ගැන|what is\s+([^.!?]+)|([^.!?]+)\s+කුමක්ද/i);
+    let query = termMatch ? (termMatch[1] || termMatch[2] || termMatch[3] || termMatch[4])?.trim() : userMessage;
 
-      if (error) throw error;
-
-      const wikiResults: WikipediaResult[] = [{
-        title: await paraphraseToSinhala(data.title),
-        summary: await paraphraseToSinhala(data.summary),
-        url: data.url
-      }];
-      
-      const message = await paraphraseToSinhala(`Information about ${searchTerm}:`);
-      
-      return {
-        message,
-        type: 'wikipedia',
-        metadata: wikiResults
-      };
-    } else {
-      const { data, error } = await supabase.functions.invoke('tools-wikipedia', {
-        body: { 
-          query: searchTerm,
-          language: 'si'
-        }
-      });
-
-      if (error) throw error;
-
-      const wikiResults: WikipediaResult[] = [{
-        title: await paraphraseToSinhala(data.title),
-        summary: await paraphraseToSinhala(data.summary),
-        url: data.url
-      }];
-      
-      const message = `${searchTerm} ගැන විකිපීඩියා තොරතුරු:`;
-      
-      return {
-        message,
-        type: 'wikipedia',
-        metadata: wikiResults
-      };
+    if (/[\u0D80-\u0DFF]/.test(query)) {
+      query = await translateToEnglish(query);
     }
+
+    const { data, error } = await supabase.functions.invoke('tools-search', {
+      body: { 
+        query: `${query} site:en.wikipedia.org OR site:si.wikipedia.org OR site:britannica.com OR site:britannica.co.uk`,
+        num: 6,
+        apiKey: import.meta.env.VITE_SERPER_API_KEY || undefined
+      }
+    });
+    if (error) throw error;
+
+    const results = (data || []).slice(0, 5);
+    const lines: string[] = [];
+    for (const [i, r] of results.entries()) {
+      const titleSi = await paraphraseToSinhala(r.title || '');
+      const snippetSi = await paraphraseToSinhala(r.snippet || '');
+      const sourceSi = await paraphraseToSinhala(r.source || '');
+      lines.push(`${i + 1}. ${titleSi}\n${snippetSi}\n${r.url} (${sourceSi})`);
+    }
+
+    const message = await paraphraseToSinhala(`තොරතුරු සාරාංශය (${query}):\n\n${lines.join('\n\n')}`);
+    return { message, type: 'wikipedia', metadata: results };
   } catch (error) {
-    console.error('Wikipedia query error:', error);
-    const results = await searchWikipediaMockLocal(userMessage);
-    return { message: `${userMessage} ගැන විකිපීඩියා තොරතුරු:`, type: 'wikipedia', metadata: results };
+    console.error('Knowledge lookup error:', error);
+    const results = await getSearchMockLocal(userMessage, 5);
+    return { message: await paraphraseToSinhala(`Search results for: ${userMessage}`), type: 'wikipedia', metadata: results };
   }
 }
 
@@ -441,44 +408,94 @@ async function handleSearchQuery(userMessage: string): Promise<ProcessedResponse
 
     if (error) throw error;
 
-    const searchResults = data || [];
+    let searchResults = data || [];
 
-    let message = await paraphraseToSinhala(`Search results for: ${query}`);
+    // Filter out placeholder/dummy domains
+    const blacklist = ['example.com', 'example.org', 'test.com'];
+    searchResults = searchResults.filter((r: any) => {
+      try {
+        const host = new URL(r.url).hostname;
+        return !blacklist.some(b => host.endsWith(b));
+      } catch (_) {
+        return false;
+      }
+    });
 
-    // Convert result titles/snippets into Sinhala for consistency
-    const sinhalaResults = [] as { title: string; snippet: string; url: string; source: string }[];
-    for (const r of searchResults) {
+    // Build a ranked, linked Sinhala digest
+    const lines: string[] = [];
+    for (const [i, r] of searchResults.slice(0, 6).entries()) {
       const titleSi = await paraphraseToSinhala(r.title || '');
       const snippetSi = await paraphraseToSinhala(r.snippet || '');
-      sinhalaResults.push({ ...r, title: titleSi, snippet: snippetSi });
+      const sourceSi = await paraphraseToSinhala(r.source || 'මූලාශ්රය නොදැක්වීය');
+      lines.push(`${i + 1}. ${titleSi} — ${snippetSi} (${sourceSi})\n${r.url}`);
     }
 
-    return {
-      message,
-      type: 'search',
-      metadata: sinhalaResults
-    };
+    const message = await paraphraseToSinhala(`සෙවුම් ප්‍රතිඵල (${query}):\n${lines.join('\n\n')}`);
+
+    return { message, type: 'search', metadata: searchResults };
   } catch (error) {
     console.error('Search query error:', error);
-    const results = await getSearchMockLocal(userMessage, 5);
-    return { message: await paraphraseToSinhala(`Search results for: ${userMessage}`), type: 'search', metadata: results };
+    const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(userMessage)}`;
+    const message = await paraphraseToSinhala(`සෙවුම් සේවාවට සම්බන්ධ විය නොහැකි විය. මෙන්න සෘජු සෙවුම් සබැඳිය: ${googleUrl}`);
+    return { message, type: 'search', metadata: [{ title: 'Google Search', snippet: userMessage, url: googleUrl, source: 'google' }] };
   }
 }
 
 async function handleGeneralQuery(userMessage: string, context?: string): Promise<ProcessedResponse> {
   try {
-    console.log('Calling enhanced Gemini function for message:', userMessage);
+    const lower = userMessage.toLowerCase();
+
+    // 1) Small talk / greetings
+    if (/\b(how are you|how are u)\b/i.test(userMessage) || /කොහොමද|කොහොම ද/.test(lower)) {
+      const replies = [
+        'මට හොඳයි! ඔබට කොහොමද? අද මට කුමන කරුණක් ගැන උදව් කරනවාද?',
+        'හොඳයි! ඔබට ආයුබෝවන්. මට කියන්න, කුමක් දැනගන්න ඕනේ?',
+        'එහෙමම හොඳයි! කාලගුණය, ප්‍රවෘත්ති, පරිවර්තන හෝ වෙනත් දෙයක්ද?'
+      ];
+      return { message: replies[Math.floor(Math.random()*replies.length)], type: 'general' };
+    }
+
+    // 2) Capabilities / who are you (Sinhala + English variants)
+    const capabilityRegex = /(abilities|capabilities|features|what\s+can\s+you\s+do|who\s+are\s+you|your\s+name)/i;
+    const capabilitySinhalaRegex = /(හැකියාව|හැකිණාව|විශේෂාංග|සේවාවන්|ඔයාට\s*මොනවා\s*කරන්නේ|ඔබට\s*මොනවා\s*කරන්න\s*පොළඹවෙයි|කවුරුද්ද|ඔබ\s*කවුද|නම\s*මොකක්ද)/;
+
+    if (
+      capabilityRegex.test(userMessage) ||
+      capabilitySinhalaRegex.test(lower) ||
+      lower.includes('විශේෂාංග') || lower.includes('හැකියාව') || lower.includes('features')
+    ) {
+      const capability = `මම සිංහල AI සහායකයෙක්. මට කළ හැක:
+• කාලගුණ තොරතුරු ලබා දෙන්න
+• ප්‍රවෘත්ති ලබා දෙන්න
+• විකිපීඩියා/තොරතුරු සාරාංශ කරන්න
+• වෙබ් සෙවීම් සිදු කර උත්තර සාරාංශ කරන්න
+• සිංහල ↔ ඉංග්‍රීසි පරිවර්තන කරන්න
+• සාමාන්‍ය කථාබහ සහ උපදෙස් ලබා දෙන්න`;
+      return { message: capability, type: 'general' };
+    }
+
+    console.log('Calling enhanced DeepSeek function for message:', userMessage);
     const aiResponse = await getChatResponse(userMessage, context);
 
-    // Ensure final response is in natural Sinhala regardless of model behavior
-    const sinhalaResponse = await paraphraseToSinhala(aiResponse);
-
+    // DeepSeek already responds in Sinhala, so no need to paraphrase
     return {
-      message: sinhalaResponse,
+      message: aiResponse,
       type: 'general'
     };
   } catch (error) {
     console.error('General query error:', error);
+    // If user asked about capabilities, return static capability list instead of fallback
+    const lower = userMessage.toLowerCase();
+    if (
+      capabilityRegex.test(userMessage) ||
+      capabilitySinhalaRegex.test(lower) ||
+      lower.includes('විශේෂාංග') || lower.includes('හැකියාව') || lower.includes('features')
+    ) {
+      return {
+        message: `මම සිංහල AI සහායකයෙක්. මට කළ හැක:\n• කාලගුණ තොරතුරු\n• ප්‍රවෘත්ති\n• විකිපීඩියා සාරාංශ\n• වෙබ් සෙවීම + සාරාංශ\n• සිංහල ↔ ඉංග්‍රීසි පරිවර්තන\n• සරල උපදෙස් සහ කථාබහ`,
+        type: 'general'
+      };
+    }
     // Enhanced fallback with helpful suggestions
     return {
       message: `මට ඔබේ ප්‍රශ්නයට දැනට පිළිතුරු දීමට අපහසු විය. 

@@ -23,14 +23,14 @@ serve(async (req) => {
     const { data: secrets } = await supabaseClient
       .from('vault')
       .select('secret')
-      .eq('name', 'GEMINI_API_KEY')
+      .eq('name', 'DEEPSEEK_API_KEY')
       .single()
 
     const apiKey = apiKeyFromBody || secrets?.secret
     if (!apiKey) {
-      throw new Error('Gemini API key not found')
+      throw new Error('DeepSeek API key not found')
     }
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`
+    const url = `https://api.deepseek.com/v1/chat/completions`
 
     // Enhanced system instruction for ChatGPT-like behavior
     const systemInstruction = `ඔබ ChatGPT හා සමාන ගුණාත්මක AI සහායකයෙකු වන අතර, සිංහල භාෂාවේ සම්පූර්ණ ප්‍රවීණතාවයකින් යුක්තව පහත ලක්ෂණ පෙන්විය යුතුය:
@@ -77,31 +77,31 @@ serve(async (req) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        contents: [{
-          parts: [{
-            text: fullMessage
-          }]
-        }],
-        systemInstruction: {
-          parts: [{
-            text: systemInstruction
-          }]
-        },
-        generationConfig: {
-          temperature: 0.8,
-          maxOutputTokens: 8000  // Increased for detailed responses
-        }
+        model: 'deepseek-chat',
+        messages: [
+          {
+            role: 'system',
+            content: systemInstruction
+          },
+          {
+            role: 'user',
+            content: fullMessage
+          }
+        ],
+        temperature: 0.8,
+        max_tokens: 8000
       })
     })
 
     if (!response.ok) {
-      throw new Error(`Gemini API error: ${response.statusText}`)
+      throw new Error(`DeepSeek API error: ${response.statusText}`)
     }
 
     const data = await response.json()
-    const aiResponse = data.candidates?.[0]?.content?.parts?.[0]?.text
+    const aiResponse = data.choices?.[0]?.message?.content
 
     if (!aiResponse) {
       throw new Error('No AI response received')
@@ -118,7 +118,7 @@ serve(async (req) => {
     )
 
   } catch (error) {
-    console.error('Gemini API error:', error)
+    console.error('DeepSeek API error:', error)
     
     // Enhanced fallback responses with more detail and helpfulness
     const fallbackResponses = [
